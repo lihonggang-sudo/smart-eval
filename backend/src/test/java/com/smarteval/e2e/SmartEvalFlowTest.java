@@ -8,6 +8,8 @@ import com.smarteval.department.DepartmentRepository;
 import com.smarteval.evaluatee.EvaluateeRepository;
 import com.smarteval.evaluation.EvaluationRecordRepository;
 import com.smarteval.evaluatoruser.EvaluatorUserRepository;
+import com.smarteval.evaluationperiod.EvaluationPeriod;
+import com.smarteval.evaluationperiod.EvaluationPeriodRepository;
 import com.smarteval.support.PostgresIntegrationTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -51,6 +53,11 @@ class SmartEvalFlowTest extends PostgresIntegrationTest {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    @Autowired
+    private EvaluationPeriodRepository evaluationPeriodRepository;
+
+    private Long evaluationPeriodId;
+
     @BeforeEach
     void setUp() {
         evaluationRecordRepository.deleteAll();
@@ -66,6 +73,8 @@ class SmartEvalFlowTest extends PostgresIntegrationTest {
                     "系统管理员",
                     true));
         }
+
+        evaluationPeriodId = evaluationPeriodRepository.save(new EvaluationPeriod("测试批次")).getId();
     }
 
     @Test
@@ -133,7 +142,7 @@ class SmartEvalFlowTest extends PostgresIntegrationTest {
                         .param("departmentId", String.valueOf(departmentId))
                         .param("page", "1")
                         .param("pageSize", "20")
-                        .header("Authorization", adminBearer))
+                        .header("Authorization", adminBearer).header("X-Evaluation-Period-Id", evaluationPeriodId.toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.total").value(2))
@@ -145,7 +154,7 @@ class SmartEvalFlowTest extends PostgresIntegrationTest {
                         .param("evaluatorUserId", String.valueOf(evaluatorUserId))
                         .param("page", "1")
                         .param("pageSize", "20")
-                        .header("Authorization", adminBearer))
+                        .header("Authorization", adminBearer).header("X-Evaluation-Period-Id", evaluationPeriodId.toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.total").value(2))
@@ -164,7 +173,7 @@ class SmartEvalFlowTest extends PostgresIntegrationTest {
 
     private JsonNode postAuthorized(String bearer, String path, String body) throws Exception {
         MvcResult result = mockMvc.perform(post(path)
-                        .header("Authorization", bearer)
+                        .header("Authorization", bearer).header("X-Evaluation-Period-Id", evaluationPeriodId.toString())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isOk())
@@ -185,7 +194,7 @@ class SmartEvalFlowTest extends PostgresIntegrationTest {
         org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder request = get(path)
                 .param("page", "1")
                 .param("pageSize", "20")
-                .header("Authorization", bearer);
+                .header("Authorization", bearer).header("X-Evaluation-Period-Id", evaluationPeriodId.toString());
         if (departmentId != null) {
             request.param("departmentId", String.valueOf(departmentId));
         }

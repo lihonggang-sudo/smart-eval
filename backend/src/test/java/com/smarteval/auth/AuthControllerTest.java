@@ -5,6 +5,8 @@ import com.smarteval.department.Department;
 import com.smarteval.department.DepartmentRepository;
 import com.smarteval.evaluatoruser.EvaluatorUser;
 import com.smarteval.evaluatoruser.EvaluatorUserRepository;
+import com.smarteval.evaluationperiod.EvaluationPeriod;
+import com.smarteval.evaluationperiod.EvaluationPeriodRepository;
 import com.smarteval.support.PostgresIntegrationTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,6 +39,9 @@ class AuthControllerTest extends PostgresIntegrationTest {
     private DepartmentRepository departmentRepository;
 
     @Autowired
+    private EvaluationPeriodRepository evaluationPeriodRepository;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
 
     @Autowired
@@ -63,9 +68,9 @@ class AuthControllerTest extends PostgresIntegrationTest {
                         true))
                 .getId();
 
-        evaluatorId = evaluatorUserRepository.save(
-                new EvaluatorUser("eva", "plain-secret", department, true, true, null))
-                .getId();
+        EvaluatorUser evaluatorUser = new EvaluatorUser("eva", "plain-secret", department, true, true, null);
+        evaluatorUser.setEvaluationPeriodId(evaluationPeriodRepository.save(new EvaluationPeriod("测试批次")).getId());
+        evaluatorId = evaluatorUserRepository.save(evaluatorUser).getId();
     }
 
     @Test

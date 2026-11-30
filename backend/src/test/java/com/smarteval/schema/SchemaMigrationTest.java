@@ -6,6 +6,7 @@ import com.smarteval.evaluatee.Evaluatee;
 import com.smarteval.evaluation.EvaluationGrade;
 import com.smarteval.evaluation.EvaluationRecord;
 import com.smarteval.evaluatoruser.EvaluatorUser;
+import com.smarteval.evaluationperiod.EvaluationPeriod;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import com.smarteval.support.PostgresIntegrationTest;
@@ -70,13 +71,18 @@ class SchemaMigrationTest extends PostgresIntegrationTest {
         Department department = new Department("Engineering", 1);
         entityManager.persist(department);
 
+        EvaluationPeriod evaluationPeriod = new EvaluationPeriod("测试批次");
+        entityManager.persist(evaluationPeriod);
+
         AdminUser adminUser = new AdminUser("schema-admin", "hash", "Administrator", true);
         entityManager.persist(adminUser);
 
         Evaluatee evaluatee = new Evaluatee("Alice", department, true);
+        evaluatee.setEvaluationPeriodId(evaluationPeriod.getId());
         entityManager.persist(evaluatee);
 
         EvaluatorUser evaluatorUser = new EvaluatorUser("eva-1", "plain", department, true, false, null);
+        evaluatorUser.setEvaluationPeriodId(evaluationPeriod.getId());
         entityManager.persist(evaluatorUser);
 
         EvaluationRecord evaluationRecord = new EvaluationRecord(
@@ -87,6 +93,7 @@ class SchemaMigrationTest extends PostgresIntegrationTest {
                 "steady output",
                 "good collaborator"
         );
+        evaluationRecord.setEvaluationPeriodId(evaluationPeriod.getId());
         entityManager.persist(evaluationRecord);
         entityManager.flush();
 

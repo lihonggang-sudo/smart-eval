@@ -11,6 +11,8 @@ import com.smarteval.evaluation.EvaluationRecord;
 import com.smarteval.evaluation.EvaluationRecordRepository;
 import com.smarteval.evaluatoruser.EvaluatorUser;
 import com.smarteval.evaluatoruser.EvaluatorUserRepository;
+import com.smarteval.evaluationperiod.EvaluationPeriod;
+import com.smarteval.evaluationperiod.EvaluationPeriodRepository;
 import com.smarteval.support.PostgresIntegrationTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -49,7 +51,11 @@ class ResultControllerTest extends PostgresIntegrationTest {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    @Autowired
+    private EvaluationPeriodRepository evaluationPeriodRepository;
+
     private String adminBearer;
+    private Long evaluationPeriodId;
     private Department departmentA;
     private Department departmentB;
     private Evaluatee evaluateeA1;
@@ -68,28 +74,30 @@ class ResultControllerTest extends PostgresIntegrationTest {
 
         adminUserRepository.save(new AdminUser("admin", passwordEncoder.encode("secret"), "系统管理员", true));
 
+        evaluationPeriodId = evaluationPeriodRepository.save(new EvaluationPeriod("测试批次")).getId();
+
         departmentA = departmentRepository.save(new Department("组织部", 1));
         departmentB = departmentRepository.save(new Department("研发部", 2));
 
-        evaluateeA1 = evaluateeRepository.save(new Evaluatee("张三", departmentA, true));
-        evaluateeA2 = evaluateeRepository.save(new Evaluatee("李四", departmentA, true));
-        Evaluatee evaluateeB1 = evaluateeRepository.save(new Evaluatee("赵六", departmentB, true));
+        evaluateeA1 = evaluateeRepository.save(seedEvaluatee(new Evaluatee("张三", departmentA, true)));
+        evaluateeA2 = evaluateeRepository.save(seedEvaluatee(new Evaluatee("李四", departmentA, true)));
+        Evaluatee evaluateeB1 = evaluateeRepository.save(seedEvaluatee(new Evaluatee("赵六", departmentB, true)));
 
-        evaluatorA1 = evaluatorUserRepository.save(new EvaluatorUser("eva-1", "plain-1", departmentA, true));
-        evaluatorA2 = evaluatorUserRepository.save(new EvaluatorUser("eva-2", "plain-2", departmentA, true));
-        evaluatorA3 = evaluatorUserRepository.save(new EvaluatorUser("eva-4", "plain-4", departmentA, true));
-        EvaluatorUser evaluatorB1 = evaluatorUserRepository.save(new EvaluatorUser("eva-3", "plain-3", departmentB, true));
+        evaluatorA1 = evaluatorUserRepository.save(seedEvaluatorUser(new EvaluatorUser("eva-1", "plain-1", departmentA, true)));
+        evaluatorA2 = evaluatorUserRepository.save(seedEvaluatorUser(new EvaluatorUser("eva-2", "plain-2", departmentA, true)));
+        evaluatorA3 = evaluatorUserRepository.save(seedEvaluatorUser(new EvaluatorUser("eva-4", "plain-4", departmentA, true)));
+        EvaluatorUser evaluatorB1 = evaluatorUserRepository.save(seedEvaluatorUser(new EvaluatorUser("eva-3", "plain-3", departmentB, true)));
 
-        evaluationRecordRepository.save(new EvaluationRecord(
-                evaluatorA1, evaluateeA1, departmentA, EvaluationGrade.EXCELLENT, "工作扎实", "协作顺畅"));
-        evaluationRecordRepository.save(new EvaluationRecord(
-                evaluatorA2, evaluateeA1, departmentA, EvaluationGrade.COMPETENT, "执行稳定", "配合到位"));
-        evaluationRecordRepository.save(new EvaluationRecord(
-                evaluatorA3, evaluateeA1, departmentA, EvaluationGrade.INCOMPETENT, "结果偏差", "需要改进"));
-        evaluationRecordRepository.save(new EvaluationRecord(
-                evaluatorA1, evaluateeA2, departmentA, EvaluationGrade.BASIC_COMPETENT, "基础达标", "继续提升"));
-        evaluationRecordRepository.save(new EvaluationRecord(
-                evaluatorB1, evaluateeB1, departmentB, EvaluationGrade.EXCELLENT, "表现突出", "带动团队"));
+        evaluationRecordRepository.save(seedEvaluationRecord(new EvaluationRecord(
+                evaluatorA1, evaluateeA1, departmentA, EvaluationGrade.EXCELLENT, "工作扎实", "协作顺畅")));
+        evaluationRecordRepository.save(seedEvaluationRecord(new EvaluationRecord(
+                evaluatorA2, evaluateeA1, departmentA, EvaluationGrade.COMPETENT, "执行稳定", "配合到位")));
+        evaluationRecordRepository.save(seedEvaluationRecord(new EvaluationRecord(
+                evaluatorA3, evaluateeA1, departmentA, EvaluationGrade.INCOMPETENT, "结果偏差", "需要改进")));
+        evaluationRecordRepository.save(seedEvaluationRecord(new EvaluationRecord(
+                evaluatorA1, evaluateeA2, departmentA, EvaluationGrade.BASIC_COMPETENT, "基础达标", "继续提升")));
+        evaluationRecordRepository.save(seedEvaluationRecord(new EvaluationRecord(
+                evaluatorB1, evaluateeB1, departmentB, EvaluationGrade.EXCELLENT, "表现突出", "带动团队")));
 
         adminBearer = "Bearer " + login("admin", "secret");
     }
@@ -99,7 +107,7 @@ class ResultControllerTest extends PostgresIntegrationTest {
         mockMvc.perform(get("/api/admin/results/summary")
                         .param("page", "1")
                         .param("pageSize", "10")
-                        .header("Authorization", adminBearer))
+                        .header("Authorization", adminBearer).header("X-Evaluation-Period-Id", evaluationPeriodId.toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.items", hasSize(3)))
@@ -120,7 +128,7 @@ class ResultControllerTest extends PostgresIntegrationTest {
                         .param("evaluateeName", "张三")
                         .param("page", "1")
                         .param("pageSize", "1")
-                        .header("Authorization", adminBearer))
+                        .header("Authorization", adminBearer).header("X-Evaluation-Period-Id", evaluationPeriodId.toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items", hasSize(1)))
                 .andExpect(jsonPath("$.data.items[0].evaluateeId").value(evaluateeA1.getId()))
@@ -139,7 +147,7 @@ class ResultControllerTest extends PostgresIntegrationTest {
                         .param("grade", "EXCELLENT")
                         .param("page", "1")
                         .param("pageSize", "10")
-                        .header("Authorization", adminBearer))
+                        .header("Authorization", adminBearer).header("X-Evaluation-Period-Id", evaluationPeriodId.toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.items", hasSize(1)))
@@ -160,7 +168,7 @@ class ResultControllerTest extends PostgresIntegrationTest {
         mockMvc.perform(get("/api/admin/results/details")
                         .param("page", "2")
                         .param("pageSize", "2")
-                        .header("Authorization", adminBearer))
+                        .header("Authorization", adminBearer).header("X-Evaluation-Period-Id", evaluationPeriodId.toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items", hasSize(2)))
                 .andExpect(jsonPath("$.data.total").value(5))
@@ -176,7 +184,7 @@ class ResultControllerTest extends PostgresIntegrationTest {
         mockMvc.perform(get("/api/admin/results/summary")
                         .param("departmentId", departmentA.getId().toString())
                         .param("evaluateeName", "张三")
-                        .header("Authorization", adminBearer))
+                        .header("Authorization", adminBearer).header("X-Evaluation-Period-Id", evaluationPeriodId.toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items", hasSize(1)))
                 .andExpect(jsonPath("$.data.items[0].evaluateeId").value(evaluateeA1.getId()))
@@ -186,7 +194,7 @@ class ResultControllerTest extends PostgresIntegrationTest {
         mockMvc.perform(get("/api/admin/results/summary")
                         .param("departmentId", departmentB.getId().toString())
                         .param("evaluateeName", "张三")
-                        .header("Authorization", adminBearer))
+                        .header("Authorization", adminBearer).header("X-Evaluation-Period-Id", evaluationPeriodId.toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items", hasSize(0)))
                 .andExpect(jsonPath("$.data.total").value(0));
@@ -194,7 +202,7 @@ class ResultControllerTest extends PostgresIntegrationTest {
         mockMvc.perform(get("/api/admin/results/details")
                         .param("departmentId", departmentA.getId().toString())
                         .param("evaluateeId", evaluateeA1.getId().toString())
-                        .header("Authorization", adminBearer))
+                        .header("Authorization", adminBearer).header("X-Evaluation-Period-Id", evaluationPeriodId.toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items", hasSize(3)))
                 .andExpect(jsonPath("$.data.total").value(3));
@@ -204,7 +212,7 @@ class ResultControllerTest extends PostgresIntegrationTest {
     void detailsRejectInvalidGradeFilterWithClientErrorEnvelope() throws Exception {
         mockMvc.perform(get("/api/admin/results/details")
                         .param("grade", "BAD_VALUE")
-                        .header("Authorization", adminBearer))
+                        .header("Authorization", adminBearer).header("X-Evaluation-Period-Id", evaluationPeriodId.toString()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.message").value("Invalid value for parameter: grade"));
@@ -217,14 +225,29 @@ class ResultControllerTest extends PostgresIntegrationTest {
         adminUserRepository.saveAndFlush(adminUser);
 
         mockMvc.perform(get("/api/admin/results/summary")
-                        .header("Authorization", adminBearer))
+                        .header("Authorization", adminBearer).header("X-Evaluation-Period-Id", evaluationPeriodId.toString()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("用户名或密码错误"));
 
         mockMvc.perform(get("/api/admin/results/details")
-                        .header("Authorization", adminBearer))
+                        .header("Authorization", adminBearer).header("X-Evaluation-Period-Id", evaluationPeriodId.toString()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("用户名或密码错误"));
+    }
+
+    private Evaluatee seedEvaluatee(Evaluatee evaluatee) {
+        evaluatee.setEvaluationPeriodId(evaluationPeriodId);
+        return evaluatee;
+    }
+
+    private EvaluatorUser seedEvaluatorUser(EvaluatorUser evaluatorUser) {
+        evaluatorUser.setEvaluationPeriodId(evaluationPeriodId);
+        return evaluatorUser;
+    }
+
+    private EvaluationRecord seedEvaluationRecord(EvaluationRecord evaluationRecord) {
+        evaluationRecord.setEvaluationPeriodId(evaluationPeriodId);
+        return evaluationRecord;
     }
 
     private String login(String username, String password) throws Exception {

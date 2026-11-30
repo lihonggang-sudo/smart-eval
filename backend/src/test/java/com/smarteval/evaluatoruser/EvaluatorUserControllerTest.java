@@ -6,6 +6,8 @@ import com.smarteval.department.Department;
 import com.smarteval.department.DepartmentRepository;
 import com.smarteval.evaluatee.EvaluateeRepository;
 import com.smarteval.evaluation.EvaluationRecordRepository;
+import com.smarteval.evaluationperiod.EvaluationPeriod;
+import com.smarteval.evaluationperiod.EvaluationPeriodRepository;
 import com.smarteval.support.PostgresIntegrationTest;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,6 +48,9 @@ class EvaluatorUserControllerTest extends PostgresIntegrationTest {
     private EvaluationRecordRepository evaluationRecordRepository;
 
     @Autowired
+    private EvaluationPeriodRepository evaluationPeriodRepository;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
 
     private Long adminId;
@@ -55,6 +60,7 @@ class EvaluatorUserControllerTest extends PostgresIntegrationTest {
     private Long evaluatorId;
     private String departmentOneCode;
     private String departmentTwoCode;
+    private Long evaluationPeriodId;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -75,19 +81,21 @@ class EvaluatorUserControllerTest extends PostgresIntegrationTest {
                 .getId();
         adminBearer = "Bearer " + login("admin", "secret");
 
-        evaluatorUserRepository.save(new EvaluatorUser("%s-0001".formatted(departmentOneCode), "OLD111", departmentOne, true));
+        evaluationPeriodId = evaluationPeriodRepository.save(new EvaluationPeriod("测试批次")).getId();
+
+        evaluatorUserRepository.save(seedEvaluatorUser(new EvaluatorUser("%s-0001".formatted(departmentOneCode), "OLD111", departmentOne, true)));
         evaluatorId = evaluatorUserRepository.save(
-                new EvaluatorUser("%s-0002".formatted(departmentOneCode), "PASS22", departmentOne, false, true, null))
+                seedEvaluatorUser(new EvaluatorUser("%s-0002".formatted(departmentOneCode), "PASS22", departmentOne, false, true, null)))
                 .getId();
-        evaluatorUserRepository.save(new EvaluatorUser("%s-0001".formatted(departmentTwoCode), "PASS33", departmentTwo, true));
+        evaluatorUserRepository.save(seedEvaluatorUser(new EvaluatorUser("%s-0001".formatted(departmentTwoCode), "PASS33", departmentTwo, true)));
     }
 
     @Test
     void generatorCreatesRandomUsernameAndSixCharacterPassword() {
         RandomCredentialGenerator generator = new RandomCredentialGenerator();
 
-        Assertions.assertTrue(generator.username().matches("[A-Z0-9]{8}"));
-        Assertions.assertTrue(generator.password().matches("[A-Z0-9]{6}"));
+        Assertions.assertTrue(generator.username().matches("[A-HJ-Z0-9]{6}"));
+        Assertions.assertTrue(generator.password().matches("[A-HJ-Z0-9]{6}"));
     }
 
     @Test
@@ -98,7 +106,7 @@ class EvaluatorUserControllerTest extends PostgresIntegrationTest {
                         .param("departmentId", departmentOneId.toString())
                         .param("submitted", "true")
                         .param("enabled", "false")
-                        .header("Authorization", adminBearer))
+                        .header("Authorization", adminBearer).header("X-Evaluation-Period-Id", evaluationPeriodId.toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.items", hasSize(1)))
@@ -118,7 +126,7 @@ class EvaluatorUserControllerTest extends PostgresIntegrationTest {
     @Test
     void batchGeneratesEvaluatorUsersWithRandomUniqueNames() throws Exception {
         mockMvc.perform(post("/api/admin/evaluator-users/batch-generate")
-                        .header("Authorization", adminBearer)
+                        .header("Authorization", adminBearer).header("X-Evaluation-Period-Id", evaluationPeriodId.toString())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"departmentId":%d,"count":3}
@@ -127,22 +135,22 @@ class EvaluatorUserControllerTest extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.created").value(3))
                 .andExpect(jsonPath("$.data.items", hasSize(3)))
-                .andExpect(jsonPath("$.data.items[0].username", matchesPattern("[A-Z0-9]{8}")))
-                .andExpect(jsonPath("$.data.items[1].username", matchesPattern("[A-Z0-9]{8}")))
-                .andExpect(jsonPath("$.data.items[2].username", matchesPattern("[A-Z0-9]{8}")))
+                .andExpect(jsonPath("$.data.items[0].username", matchesPattern("[A-HJ-Z0-9]{6}")))
+                .andExpect(jsonPath("$.data.items[1].username", matchesPattern("[A-HJ-Z0-9]{6}")))
+                .andExpect(jsonPath("$.data.items[2].username", matchesPattern("[A-HJ-Z0-9]{6}")))
                 .andExpect(jsonPath("$.data.items[0].username").value(org.hamcrest.Matchers.not(matchesPattern("D\\d{3}-\\d{4}"))))
                 .andExpect(jsonPath("$.data.items[1].username").value(org.hamcrest.Matchers.not(matchesPattern("D\\d{3}-\\d{4}"))))
                 .andExpect(jsonPath("$.data.items[2].username").value(org.hamcrest.Matchers.not(matchesPattern("D\\d{3}-\\d{4}"))))
                 .andExpect(jsonPath("$.data.items[0].departmentId").value(departmentOneId))
                 .andExpect(jsonPath("$.data.items[1].departmentId").value(departmentOneId))
                 .andExpect(jsonPath("$.data.items[2].departmentId").value(departmentOneId))
-                .andExpect(jsonPath("$.data.items[0].passwordPlain", matchesPattern("[A-Z0-9]{6}")))
-                .andExpect(jsonPath("$.data.items[1].passwordPlain", matchesPattern("[A-Z0-9]{6}")))
-                .andExpect(jsonPath("$.data.items[2].passwordPlain", matchesPattern("[A-Z0-9]{6}")));
+                .andExpect(jsonPath("$.data.items[0].passwordPlain", matchesPattern("[A-HJ-Z0-9]{6}")))
+                .andExpect(jsonPath("$.data.items[1].passwordPlain", matchesPattern("[A-HJ-Z0-9]{6}")))
+                .andExpect(jsonPath("$.data.items[2].passwordPlain", matchesPattern("[A-HJ-Z0-9]{6}")));
 
         var usernames = evaluatorUserRepository.findAll().stream()
                 .map(EvaluatorUser::getUsername)
-                .filter(username -> username.matches("[A-Z0-9]{8}"))
+                .filter(username -> username.matches("[A-HJ-Z0-9]{6}"))
                 .toList();
 
         Assertions.assertEquals(3, usernames.size());
@@ -152,7 +160,7 @@ class EvaluatorUserControllerTest extends PostgresIntegrationTest {
     @Test
     void rejectsBatchGenerationCountBelowMinimum() throws Exception {
         mockMvc.perform(post("/api/admin/evaluator-users/batch-generate")
-                        .header("Authorization", adminBearer)
+                        .header("Authorization", adminBearer).header("X-Evaluation-Period-Id", evaluationPeriodId.toString())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"departmentId":%d,"count":0}
@@ -166,7 +174,7 @@ class EvaluatorUserControllerTest extends PostgresIntegrationTest {
     @Test
     void rejectsBatchGenerationCountAboveMaximum() throws Exception {
         mockMvc.perform(post("/api/admin/evaluator-users/batch-generate")
-                        .header("Authorization", adminBearer)
+                        .header("Authorization", adminBearer).header("X-Evaluation-Period-Id", evaluationPeriodId.toString())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"departmentId":%d,"count":501}
@@ -180,22 +188,22 @@ class EvaluatorUserControllerTest extends PostgresIntegrationTest {
     @Test
     void resetsEvaluatorPassword() throws Exception {
         mockMvc.perform(post("/api/admin/evaluator-users/{id}/reset-password", evaluatorId)
-                        .header("Authorization", adminBearer)
+                        .header("Authorization", adminBearer).header("X-Evaluation-Period-Id", evaluationPeriodId.toString())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data.passwordPlain", matchesPattern("[A-Z0-9]{6}")));
+                .andExpect(jsonPath("$.data.passwordPlain", matchesPattern("[A-HJ-Z0-9]{6}")));
 
         EvaluatorUser reloaded = evaluatorUserRepository.findById(evaluatorId).orElseThrow();
         Assertions.assertNotEquals("PASS22", reloaded.getPasswordPlain());
-        Assertions.assertTrue(reloaded.getPasswordPlain().matches("[A-Z0-9]{6}"));
+        Assertions.assertTrue(reloaded.getPasswordPlain().matches("[A-HJ-Z0-9]{6}"));
     }
 
     @Test
     void updatesEvaluatorEnabledState() throws Exception {
         mockMvc.perform(put("/api/admin/evaluator-users/{id}/enabled", evaluatorId)
-                        .header("Authorization", adminBearer)
+                        .header("Authorization", adminBearer).header("X-Evaluation-Period-Id", evaluationPeriodId.toString())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"enabled":true}
@@ -215,7 +223,7 @@ class EvaluatorUserControllerTest extends PostgresIntegrationTest {
                         .param("departmentId", departmentOneId.toString())
                         .param("submitted", "true")
                         .param("enabled", "false")
-                        .header("Authorization", adminBearer))
+                        .header("Authorization", adminBearer).header("X-Evaluation-Period-Id", evaluationPeriodId.toString()))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType("text/html;charset=UTF-8"))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("组织部")))
@@ -234,12 +242,12 @@ class EvaluatorUserControllerTest extends PostgresIntegrationTest {
         mockMvc.perform(get("/api/admin/evaluator-users")
                         .param("page", "1")
                         .param("pageSize", "20")
-                        .header("Authorization", adminBearer))
+                        .header("Authorization", adminBearer).header("X-Evaluation-Period-Id", evaluationPeriodId.toString()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("用户名或密码错误"));
 
         mockMvc.perform(post("/api/admin/evaluator-users/batch-generate")
-                        .header("Authorization", adminBearer)
+                        .header("Authorization", adminBearer).header("X-Evaluation-Period-Id", evaluationPeriodId.toString())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"departmentId":%d,"count":1}
@@ -248,14 +256,14 @@ class EvaluatorUserControllerTest extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.message").value("用户名或密码错误"));
 
         mockMvc.perform(post("/api/admin/evaluator-users/{id}/reset-password", evaluatorId)
-                        .header("Authorization", adminBearer)
+                        .header("Authorization", adminBearer).header("X-Evaluation-Period-Id", evaluationPeriodId.toString())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("用户名或密码错误"));
 
         mockMvc.perform(put("/api/admin/evaluator-users/{id}/enabled", evaluatorId)
-                        .header("Authorization", adminBearer)
+                        .header("Authorization", adminBearer).header("X-Evaluation-Period-Id", evaluationPeriodId.toString())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"enabled":true}
@@ -264,9 +272,14 @@ class EvaluatorUserControllerTest extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.message").value("用户名或密码错误"));
 
         mockMvc.perform(get("/api/admin/evaluator-users/print")
-                        .header("Authorization", adminBearer))
+                        .header("Authorization", adminBearer).header("X-Evaluation-Period-Id", evaluationPeriodId.toString()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("用户名或密码错误"));
+    }
+
+    private EvaluatorUser seedEvaluatorUser(EvaluatorUser evaluatorUser) {
+        evaluatorUser.setEvaluationPeriodId(evaluationPeriodId);
+        return evaluatorUser;
     }
 
     private String login(String username, String password) throws Exception {

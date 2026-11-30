@@ -6,6 +6,8 @@ import com.smarteval.evaluatee.Evaluatee;
 import com.smarteval.evaluatee.EvaluateeRepository;
 import com.smarteval.evaluatoruser.EvaluatorUser;
 import com.smarteval.evaluatoruser.EvaluatorUserRepository;
+import com.smarteval.evaluationperiod.EvaluationPeriod;
+import com.smarteval.evaluationperiod.EvaluationPeriodRepository;
 import com.smarteval.support.PostgresIntegrationTest;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -52,6 +54,11 @@ class EvaluationControllerTest extends PostgresIntegrationTest {
     @Autowired
     private PlatformTransactionManager transactionManager;
 
+    @Autowired
+    private EvaluationPeriodRepository evaluationPeriodRepository;
+
+    private Long evaluationPeriodId;
+
     private String evaluatorBearer;
     private EvaluatorUser evaluatorUser;
     private Evaluatee departmentAEvaluatee1;
@@ -69,11 +76,13 @@ class EvaluationControllerTest extends PostgresIntegrationTest {
         Department departmentA = departmentRepository.save(new Department("组织部", 1));
         Department departmentB = departmentRepository.save(new Department("研发部", 2));
 
-        evaluatorUser = evaluatorUserRepository.save(new EvaluatorUser("eva-1", "plain-secret", departmentA, true));
-        departmentAEvaluatee1 = evaluateeRepository.save(new Evaluatee("张三", departmentA, true));
-        departmentAEvaluatee2 = evaluateeRepository.save(new Evaluatee("李四", departmentA, true));
-        disabledDepartmentAEvaluatee = evaluateeRepository.save(new Evaluatee("王五", departmentA, false));
-        departmentBEvaluatee = evaluateeRepository.save(new Evaluatee("赵六", departmentB, true));
+        evaluationPeriodId = evaluationPeriodRepository.save(new EvaluationPeriod("测试批次")).getId();
+
+        evaluatorUser = evaluatorUserRepository.save(seedEvaluatorUser(new EvaluatorUser("eva-1", "plain-secret", departmentA, true)));
+        departmentAEvaluatee1 = evaluateeRepository.save(seedEvaluatee(new Evaluatee("张三", departmentA, true)));
+        departmentAEvaluatee2 = evaluateeRepository.save(seedEvaluatee(new Evaluatee("李四", departmentA, true)));
+        disabledDepartmentAEvaluatee = evaluateeRepository.save(seedEvaluatee(new Evaluatee("王五", departmentA, false)));
+        departmentBEvaluatee = evaluateeRepository.save(seedEvaluatee(new Evaluatee("赵六", departmentB, true)));
 
         evaluatorBearer = "Bearer " + login("eva-1", "plain-secret");
     }
@@ -325,6 +334,16 @@ class EvaluationControllerTest extends PostgresIntegrationTest {
 
         Assertions.assertNotNull(locked);
         Assertions.assertEquals(evaluatorUser.getId(), locked.getId());
+    }
+
+    private Evaluatee seedEvaluatee(Evaluatee evaluatee) {
+        evaluatee.setEvaluationPeriodId(evaluationPeriodId);
+        return evaluatee;
+    }
+
+    private EvaluatorUser seedEvaluatorUser(EvaluatorUser evaluatorUser) {
+        evaluatorUser.setEvaluationPeriodId(evaluationPeriodId);
+        return evaluatorUser;
     }
 
     private String login(String username, String password) throws Exception {

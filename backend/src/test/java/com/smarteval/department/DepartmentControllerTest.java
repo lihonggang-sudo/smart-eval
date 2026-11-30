@@ -9,6 +9,8 @@ import com.smarteval.evaluatee.Evaluatee;
 import com.smarteval.evaluatee.EvaluateeRepository;
 import com.smarteval.evaluatoruser.EvaluatorUser;
 import com.smarteval.evaluatoruser.EvaluatorUserRepository;
+import com.smarteval.evaluationperiod.EvaluationPeriod;
+import com.smarteval.evaluationperiod.EvaluationPeriodRepository;
 import com.smarteval.support.PostgresIntegrationTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -49,8 +51,12 @@ class DepartmentControllerTest extends PostgresIntegrationTest {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    @Autowired
+    private EvaluationPeriodRepository evaluationPeriodRepository;
+
     private Long adminId;
     private String adminBearer;
+    private Long evaluationPeriodId;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -65,6 +71,8 @@ class DepartmentControllerTest extends PostgresIntegrationTest {
                 .getId();
 
         adminBearer = "Bearer " + login("admin", "secret");
+
+        evaluationPeriodId = evaluationPeriodRepository.save(new EvaluationPeriod("测试批次")).getId();
     }
 
     @Test
@@ -167,7 +175,7 @@ class DepartmentControllerTest extends PostgresIntegrationTest {
     @Test
     void rejectsDeletingDepartmentWithEvaluatees() throws Exception {
         Department department = departmentRepository.save(new Department("组织部", 1));
-        evaluateeRepository.save(new Evaluatee("张三", department, true));
+        evaluateeRepository.save(seedEvaluatee(new Evaluatee("张三", department, true)));
 
         mockMvc.perform(delete("/api/admin/departments/{id}", department.getId())
                         .header("Authorization", adminBearer))
@@ -178,7 +186,7 @@ class DepartmentControllerTest extends PostgresIntegrationTest {
     @Test
     void rejectsDeletingDepartmentWithEvaluatorUsers() throws Exception {
         Department department = departmentRepository.save(new Department("组织部", 1));
-        evaluatorUserRepository.save(new EvaluatorUser("eva-1", "P12345", department, true));
+        evaluatorUserRepository.save(seedEvaluatorUser(new EvaluatorUser("eva-1", "P12345", department, true)));
 
         mockMvc.perform(delete("/api/admin/departments/{id}", department.getId())
                         .header("Authorization", adminBearer))
@@ -189,15 +197,15 @@ class DepartmentControllerTest extends PostgresIntegrationTest {
     @Test
     void rejectsDeletingDepartmentWithEvaluationRecords() throws Exception {
         Department department = departmentRepository.save(new Department("组织部", 1));
-        Evaluatee evaluatee = evaluateeRepository.save(new Evaluatee("张三", department, true));
-        EvaluatorUser evaluatorUser = evaluatorUserRepository.save(new EvaluatorUser("eva-1", "P12345", department, true));
-        evaluationRecordRepository.save(new EvaluationRecord(
+        Evaluatee evaluatee = evaluateeRepository.save(seedEvaluatee(new Evaluatee("张三", department, true)));
+        EvaluatorUser evaluatorUser = evaluatorUserRepository.save(seedEvaluatorUser(new EvaluatorUser("eva-1", "P12345", department, true)));
+        evaluationRecordRepository.save(seedEvaluationRecord(new EvaluationRecord(
                 evaluatorUser,
                 evaluatee,
                 department,
                 EvaluationGrade.COMPETENT,
                 "comment1",
-                "comment2"));
+                "comment2")));
 
         mockMvc.perform(delete("/api/admin/departments/{id}", department.getId())
                         .header("Authorization", adminBearer))
@@ -236,6 +244,21 @@ class DepartmentControllerTest extends PostgresIntegrationTest {
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("用户名或密码错误"));
+    }
+
+    private Evaluatee seedEvaluatee(Evaluatee evaluatee) {
+        evaluatee.setEvaluationPeriodId(evaluationPeriodId);
+        return evaluatee;
+    }
+
+    private EvaluatorUser seedEvaluatorUser(EvaluatorUser evaluatorUser) {
+        evaluatorUser.setEvaluationPeriodId(evaluationPeriodId);
+        return evaluatorUser;
+    }
+
+    private EvaluationRecord seedEvaluationRecord(EvaluationRecord evaluationRecord) {
+        evaluationRecord.setEvaluationPeriodId(evaluationPeriodId);
+        return evaluationRecord;
     }
 
     private String login(String username, String password) throws Exception {
