@@ -36,5 +36,7 @@ npm exec playwright test
 
 The current Playwright spec is route-rendering only. It checks `/admin/login` and `/mobile/login` without requiring seeded credentials.
 
-## 任务清单
+## 打包步骤
+1. frontend/build.bat 将前端npm rebuild，然后复制到backend/src/main/resources/static
+2. 勾选 ldu Profile，进行mvn package
 
