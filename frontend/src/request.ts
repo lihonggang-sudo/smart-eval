@@ -5,6 +5,21 @@ export type ApiResponse<T> = {
   errors: Record<string, string>;
 };
 
+export function evaluationPeriodHeaders(): Record<string, string> {
+  try {
+    const stored = localStorage.getItem('evaluation-period-storage');
+    if (stored) {
+      const data = JSON.parse(stored);
+      if (data.state?.currentPeriod?.id) {
+        return { 'X-Evaluation-Period-Id': String(data.state.currentPeriod.id) };
+      }
+    }
+  } catch (e) {
+    // Ignore parse errors
+  }
+  return {};
+}
+
 export async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -19,17 +34,7 @@ export async function request<T>(url: string, options: RequestInit = {}): Promis
 
   // Add evaluation period header for admin requests
   if (url.startsWith('/api/admin/') && !url.includes('/auth/login')) {
-    try {
-      const stored = localStorage.getItem('evaluation-period-storage');
-      if (stored) {
-        const data = JSON.parse(stored);
-        if (data.state?.currentPeriod?.id) {
-          headers['X-Evaluation-Period-Id'] = String(data.state.currentPeriod.id);
-        }
-      }
-    } catch (e) {
-      // Ignore parse errors
-    }
+    Object.assign(headers, evaluationPeriodHeaders());
   }
 
   const response = await fetch(url, {

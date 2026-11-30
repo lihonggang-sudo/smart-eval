@@ -1,4 +1,5 @@
 import { authHeaders } from './session';
+import { evaluationPeriodHeaders } from '../request';
 import { buildQuery, apiGet, apiSend, type PageResponse } from './common';
 
 export type EvaluatorUser = {
@@ -67,7 +68,7 @@ export async function fetchEvaluatorUsersPrintHtml(
   params: Omit<EvaluatorUserListParams, 'page' | 'pageSize'> = {}
 ) {
   const response = await fetch(printEvaluatorUsersUrl(params), {
-    headers: authHeaders()
+    headers: { ...authHeaders(), ...evaluationPeriodHeaders() }
   });
 
   if (!response.ok) {
