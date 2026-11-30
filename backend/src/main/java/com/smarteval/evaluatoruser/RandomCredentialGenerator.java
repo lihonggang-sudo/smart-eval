@@ -6,8 +6,9 @@ import java.security.SecureRandom;
 
 @Component
 public class RandomCredentialGenerator {
-    private static final char[] CREDENTIAL_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789".toCharArray();
-    private static final int USERNAME_LENGTH = 8;
+    // 排除字母 I，避免打印账号上与数字 1 混淆
+    private static final char[] CREDENTIAL_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789".toCharArray();
+    private static final int USERNAME_LENGTH = 6;
     private static final int PASSWORD_LENGTH = 6;
 
     private final SecureRandom secureRandom = new SecureRandom();
